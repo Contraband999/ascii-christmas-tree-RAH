@@ -128,16 +128,16 @@ window.onYouTubeIframeAPIReady=()=>{
 };
 {const e=document.createElement('script');e.src='https://www.youtube.com/iframe_api';e.onerror=ready;document.head.append(e)}
 setTimeout(ready,6000); // never leave the button stuck if YouTube is blocked
-// ---------- photo: 1 second when the bass drops (song time in seconds), once ----------
-const CUES=[71.45];let left=[],hide,since=0;
+// ---------- photo: one beat, when the bass drops (song time in seconds), once ----------
+const CUES=[71.45],BEAT=60000/108;let left=[],hide,since=0;
 const resetPhoto=()=>{clearTimeout(hide);$('photo').classList.remove('show');left=[...CUES];since=performance.now()};
 function checkPhoto(){
   if(!on||!left.length)return;
   // follow the song; if it is not playing, follow a clock that runs 8 seconds later
   const playing=yt?.getPlayerState()===1,n=playing?yt.getCurrentTime():START+(performance.now()-since)/1000-8;
   const c=left.find(c=>n>=c&&n<c+2);if(c===undefined)return;
-  left=left.filter(x=>x!==c);$('photo').classList.add('show');log('photo.show(1000)');
-  hide=setTimeout(()=>$('photo').classList.remove('show'),1000);
+  left=left.filter(x=>x!==c);$('photo').classList.add('show');log('photo.show(1 beat)');
+  hide=setTimeout(()=>$('photo').classList.remove('show'),BEAT);
 }
 $('go').onclick=()=>{
   on=!on;$('go').textContent=on?'Durdur':'Başlat';
