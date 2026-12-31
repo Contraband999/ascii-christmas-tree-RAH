@@ -34,7 +34,7 @@ body:not(.on) #by{display:none}
 body.on #photo.show{visibility:visible}
 </style></head><body>
 <canvas id="c" role="img" aria-label="An ASCII art Christmas tree in the snow with glowing lights and a shining star"></canvas>
-<img id="photo" src="photo.jpg" alt="">
+<img id="photo" alt="">
 <div id="log" aria-hidden="true"></div>
 <footer><div id="yt"><div id="player"></div></div><p id="by">made by puro</p><p id="msg" role="status"></p><button id="go" disabled>Yükleniyor…</button></footer>
 <script>
@@ -129,7 +129,7 @@ window.onYouTubeIframeAPIReady=()=>{
 {const e=document.createElement('script');e.src='https://www.youtube.com/iframe_api';e.onerror=ready;document.head.append(e)}
 setTimeout(ready,6000); // never leave the button stuck if YouTube is blocked
 // ---------- photo: one beat, when the bass drops (song time in seconds), once ----------
-const CUES=[71.45],BEAT=60000/108;let left=[],hide,since=0;
+const CUES=[],BEAT=60000/108;let left=[],hide,since=0;
 const resetPhoto=()=>{clearTimeout(hide);$('photo').classList.remove('show');left=[...CUES];since=performance.now()};
 function checkPhoto(){
   if(!on||!left.length)return;
