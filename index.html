@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Spinning Christmas tree</title>
-<meta name="claude:search" content="An ASCII art Christmas tree that spins in the snow, drawn in terminal text characters with glowing, blinking lights and a shining star. A live log shows the code values changing as it runs. It opens on just a Başlat button, which reveals the show and plays the song Unstuck from its first minute on. Drag to spin, tap to change light colors. Xmas text art animation.">
+<meta name="claude:search" content="An ASCII art Christmas tree that spins in the snow, drawn in terminal text characters with glowing, blinking lights and a shining star. A live log shows the code values changing as it runs. It opens on just a Start button, which reveals the show and plays the song Unstuck from its first minute on. Drag to spin, tap to change light colors. Xmas text art animation.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 html,body{height:100%}
@@ -15,7 +15,7 @@ button{pointer-events:auto;min-height:44px;padding:0 16px;margin:0 4px;backgroun
 #go{color:#0b0f0c;background:#ffd95e;border-color:#ffd95e;font-weight:bold}
 button:disabled{opacity:.6;cursor:default}
 button:focus-visible{outline:2px solid #fff;outline-offset:3px}
-/* start screen: only the button, until Başlat is pressed */
+/* start screen: only the button, until Start is pressed */
 canvas,#log{transition:opacity 1.2s}
 body:not(.on) canvas,body:not(.on) #log{opacity:0;pointer-events:none}
 body:not(.on) footer{bottom:50%;transform:translateY(50%)}
@@ -36,7 +36,7 @@ body.on #photo.show{visibility:visible}
 <canvas id="c" role="img" aria-label="An ASCII art Christmas tree in the snow with glowing lights and a shining star"></canvas>
 <img id="photo" alt="">
 <div id="log" aria-hidden="true"></div>
-<footer><div id="yt"><div id="player"></div></div><p id="by">made by puro</p><p id="msg" role="status"></p><button id="go" disabled>Yükleniyor…</button></footer>
+<footer><div id="yt"><div id="player"></div></div><p id="by">made by puro</p><p id="msg" role="status"></p><button id="go" disabled>Loading…</button></footer>
 <script>
 {
 const $=i=>document.getElementById(i),cv=$('c'),g=cv.getContext('2d'),TAU=Math.PI*2;
@@ -118,12 +118,12 @@ cv.onpointercancel=()=>drag=null;
 const START=60,VIDEO='bQHxLSgQRqc';let yt=null;
 const say=s=>$('msg').textContent=s;
 const seek=()=>{yt.seekTo(START,true);log(`song.seekTo(${START})`)};
-const ready=()=>{if(!$('go').disabled)return;$('go').disabled=false;$('go').textContent='Başlat'};
+const ready=()=>{if(!$('go').disabled)return;$('go').disabled=false;$('go').textContent='Start'};
 window.onYouTubeIframeAPIReady=()=>{
   const p=new YT.Player('player',{width:200,height:200,videoId:VIDEO,playerVars:{start:START,playsinline:1,rel:0},events:{
     onReady(){yt=p;log(`song.load('${VIDEO}')`);ready()},
     onStateChange(e){if(e.data===YT.PlayerState.ENDED&&on){seek();yt.playVideo()}},
-    onError(){say('Şarkı burada çalınamıyor')}
+    onError(){say("The song can't play here")}
   }});
 };
 {const e=document.createElement('script');e.src='https://www.youtube.com/iframe_api';e.onerror=ready;document.head.append(e)}
@@ -140,7 +140,7 @@ function checkPhoto(){
   hide=setTimeout(()=>$('photo').classList.remove('show'),BEAT);
 }
 $('go').onclick=()=>{
-  on=!on;$('go').textContent=on?'Durdur':'Başlat';
+  on=!on;$('go').textContent=on?'Stop':'Start';
   document.body.classList.toggle('on',on);say(on&&yt?'♪ Unstuck - BBpanzu, starxrayne':'');
   track('on',on);resetPhoto();
   if(!on)return yt?.pauseVideo();
