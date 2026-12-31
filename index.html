@@ -19,12 +19,14 @@ canvas,#log{transition:opacity 1.2s}
 body:not(.on) canvas,body:not(.on) #log{opacity:0;pointer-events:none}
 body:not(.on) footer{bottom:50%;transform:translateY(50%)}
 body:not(.on) #go{min-height:60px;padding:0 36px;font-size:22px}
-#by{margin:0 0 10px;color:#ffd95e;font-size:16px;font-weight:bold}
+#song a{color:#d8e6d8;pointer-events:auto}
+body:not(.on) #song{display:none}
+#by{margin:0 0 2px;color:#ffd95e;font-size:16px;font-weight:bold}
 body:not(.on) #by{display:none}
 </style></head><body>
 <canvas id="c" role="img" aria-label="An ASCII art Christmas tree in the snow with glowing lights and a shining star"></canvas>
 <div id="log" aria-hidden="true"></div>
-<footer><p id="by">made by puro</p><button id="go">Başlat</button></footer>
+<footer><p id="by">made by puro</p><p id="song"><a href="https://www.youtube.com/watch?v=bQHxLSgQRqc&amp;t=60s" target="_blank" rel="noopener">♪ Unstuck, song by BBpanzu &amp; starxrayne</a></p><button id="go">Başlat</button></footer>
 <script>
 {
 const $=i=>document.getElementById(i),cv=$('c'),g=cv.getContext('2d'),TAU=Math.PI*2;
