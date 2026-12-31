@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Spinning Christmas tree</title>
+<meta name="claude:search" content="An ASCII art Christmas tree that spins in the snow, drawn in terminal text characters with glowing, blinking lights and a shining star. A live log shows the code values changing as it runs. It opens on just a Başlat button, which reveals the show and plays the song Unstuck from its first minute on. Drag to spin, tap to change light colors. Xmas text art animation.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+html,body{height:100%}
+body{margin:0;background:#0b0f0c;color:#d8e6d8;color-scheme:dark;overflow:hidden;font:16px/1.4 "Courier New",Courier,monospace}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+footer{position:fixed;left:12px;right:12px;bottom:max(16px,3vh);text-align:center;pointer-events:none}
+p{margin:0 0 10px;font-size:14px;overflow-wrap:anywhere}
+#log{position:fixed;top:max(10px,1.5vh);left:12px;right:12px;margin:0;height:7.5em;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;font:13px/1.25 "Courier New",Courier,monospace;color:#7fdc9c;pointer-events:none}
+#log div{align-self:flex-start;max-width:100%;background:#0b0f0c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}#log div:last-child{color:#fff}
+button{pointer-events:auto;min-height:44px;padding:0 16px;margin:0 4px;background:#0b0f0c;color:#d8e6d8;border:1px solid #6f8a72;border-radius:0;font:inherit;cursor:pointer}
+#go{color:#0b0f0c;background:#ffd95e;border-color:#ffd95e;font-weight:bold}
+button:disabled{opacity:.6;cursor:default}
+button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+/* start screen: only the button, until Başlat is pressed */
+canvas,#log{transition:opacity 1.2s}
+body:not(.on) canvas,body:not(.on) #log{opacity:0;pointer-events:none}
+body:not(.on) footer{bottom:50%;transform:translateY(50%)}
+body:not(.on) #go{min-height:60px;padding:0 36px;font-size:22px}
+#yt{width:200px;height:200px;margin:0 auto 8px;pointer-events:auto;background:#000}
+#yt iframe{display:block;border:0;width:200px;height:200px}
+body:not(.on) #yt{position:absolute;left:-9999px}
+#by{margin:0 0 2px;color:#ffd95e;font-size:16px;font-weight:bold}
+body:not(.on) #by{display:none}
+</style></head><body>
+<canvas id="c" role="img" aria-label="An ASCII art Christmas tree in the snow with glowing lights and a shining star"></canvas>
+<div id="log" aria-hidden="true"></div>
+<footer><div id="yt"><div id="player"></div></div><p id="by">made by puro</p><p id="msg" role="status"></p><button id="go" disabled>Yükleniyor…</button></footer>
+<script>
+{
+const $=i=>document.getElementById(i),cv=$('c'),g=cv.getContext('2d'),TAU=Math.PI*2;
+const sets=[['#ff5a4d','#ffd04a','#6cc8ff'],['#ffd04a'],['#ff5a4d','#ffffff']];
+let W,H,cw,ch,cols,rows,cx,base,S,set=0,rot=.4,vel=0,time=1,last=0,drag=null,on=false,power=0;
+
+// ---------- live log: every line is a real value changing in this script ----------
+const seen={};
+function log(s){const d=document.createElement('div');d.textContent='> '+s;$('log').append(d);while($('log').childElementCount>6)$('log').firstChild.remove()}
+const q=v=>typeof v=='string'?`'${v}'`:v;
+function track(k,v,quiet){if(k in seen&&seen[k]!==v&&!quiet)log(`${k}: ${q(seen[k])} → ${q(v)}`);seen[k]=v}
+
+function resize(){
+  const r=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*r;cv.height=H*r;g.setTransform(r,0,0,r,0,0);
+  cw=Math.max(7,Math.min(W/45,H/82));ch=cw*1.75;cols=Math.ceil(W/cw);rows=Math.ceil(H/ch);
+  const free=Math.max(230,H-315);S=Math.min((free-150)/3.9,W*.84/2.5);cx=W/2;base=Math.round(free/ch);
+}
+const tiers=[[1.25,.5,1.3],[1,1.25,1.2],[.74,1.95,1.05],[.47,2.6,.85]]; // radius, bottom, height
+const TOP=3.45;
+const radius=y=>Math.max(0,...tiers.map(([R,b,h])=>y>=b&&y<b+h?R*(1-(y-b)/h):0));
+const hash=(a,b)=>{const n=Math.sin(a*127.1+b*311.7)*43758.5;return n-Math.floor(n)};
+const lights=[];
+tiers.forEach(([R,b,h],i)=>{const n=[9,8,6,4][i];for(let k=0;k<n;k++){const u=k%2?.34:.1;lights.push({r:R*(1-u),y:b+h*u,a:k/n*TAU+i,n:k+i})}});
+const flakes=Array.from({length:45},(_,i)=>[Math.random(),Math.random(),.6+Math.random(),'*.+'[i%3]]);
+
+const put=(c,r,s,col)=>{g.fillStyle=col;g.fillText(s,cx+c*cw,(r+.5)*ch)};
+function glow(x,y,r,c,a){const q=g.createRadialGradient(x,y,0,x,y,r);q.addColorStop(0,c+'aa');q.addColorStop(.4,c+'33');q.addColorStop(1,c+'00');g.globalAlpha=a;g.fillStyle=q;g.fillRect(x-r,y-r,r*2,r*2);g.globalAlpha=1}
+
+function draw(t){
+  g.fillStyle='#0b0f0c';g.fillRect(0,0,W,H);
+  g.font=`bold ${cw/.6}px "Courier New",Courier,monospace`;g.textAlign='center';g.textBaseline='middle';
+  for(const[x,y,v,s]of flakes){const c=Math.round((((x+Math.sin(t*.4+y*9)*.02+1)%1)-.5)*cols),r=Math.floor(((y+t*.03*v)%1)*base);put(c,r,s,'#8fa39a')}
+  const half=Math.ceil(cols/2);
+  for(let c=-half;c<=half;c++){put(c,base,hash(c,1)<.3?'.':'_','#e4eee8');for(let r=base+1;r<rows;r++)if(hash(c,r)<.12)put(c,r,'.','#6f807a')}
+  for(let r=0;r<=base;r++){
+    const y=(base-r)*ch/S;
+    if(y<.55)for(let c=-2;c<=2;c++)put(c,r,'|','#a9683f');
+    const R=radius(y),n=Math.floor(R*S/cw);
+    if(!R)continue;
+    for(let c=-n;c<=n;c++){
+      g.fillStyle='#0b0f0c';g.fillRect(cx+(c-.5)*cw,r*ch,cw+.5,ch+.5);
+      if(n&&Math.abs(c)==n){put(c,r,c<0?'/':'\\','#58c27f');continue}
+      const a=Math.asin(c/(n+.5))-rot,A=((a%TAU)+TAU)%TAU;
+      const band=((A/TAU+y*1.15)%1+1)%1;
+      if(band<.09){put(c,r,'~','#e8c56a');continue}
+      const h=hash(Math.floor(A*9),r),z=Math.cos(a+rot);
+      put(c,r,'*^%#&x'[Math.floor(h*6)],z>.8?'#3fae6a':z>.45?'#2f8f56':'#206b40');
+    }
+  }
+  for(const[i,l]of lights.entries()){
+    const z=Math.cos(l.a+rot);if(z<.05)continue;
+    const c=Math.round(l.r*Math.sin(l.a+rot)*S*.95/cw),r=Math.round(base-l.y*S/ch),b=(.5+.5*Math.sin(t*2.6+l.n*2.1))*power,col=sets[set][l.n%sets[set].length];
+    glow(cx+c*cw,(r+.5)*ch,S*(.2+.22*b),col,power*(.3+.7*b));
+    g.globalAlpha=.4+.6*Math.max(b,power*.5);const s=b>.6?'@':'o';put(c,r,s,col);g.globalAlpha=1;track(`lights[${i}].char`,s,!on);
+  }
+  // star: the arms narrow and widen as it turns, the rays blink
+  const r=Math.round(base-TOP*S/ch),sh=.5+.5*Math.sin(t*2.5),w=Math.abs(Math.cos(rot)),k=w>.66?2:w>.33?1:0,gold='#ffd95e';
+  glow(cx,(r+.5)*ch,S*(.8+.35*sh),gold,power*(.65+.35*sh));
+  put(0,r-1,'^',gold);put(0,r,'@','#fff3c0');put(0,r+1,'|',gold);
+  for(let i=1;i<=k;i++){put(-i,r,i==k?'<':'=',gold);put(i,r,i==k?'>':'=',gold)}
+  if(k){put(-1,r+1,'/',gold);put(1,r+1,'\\',gold)}
+  track('star.arms','='.repeat(Math.max(0,k-1))+(k?'>':''),!on);track('star.ray',sh>.5?'|':'.',!on);
+  if(power>.5)for(const[x,y,s]of sh>.5?[[0,-3,'|'],[-3,-2,'\\'],[3,-2,'/'],[-5,0,'-'],[5,0,'-']]:[[0,-3,'.'],[-4,-2,'.'],[4,-2,'.'],[-4,0,'-'],[4,0,'-']])put(x,r+y,s,'#ffe99a');
+}
+let tick=0;
+function frame(now){
+  const dt=Math.min(.05,(now-last)/1000||0);last=now;
+  power+=((on?1:0)-power)*Math.min(1,dt*2.5);if(on)time+=dt;
+  if(!drag){vel+=((on?.9:0)-vel)*dt*1.5;rot+=vel*dt}
+  if(now-tick>500){tick=now;track('rot',+rot.toFixed(2));if(on&&yt?.getPlayerState()===1)track('song.currentTime',+yt.getCurrentTime().toFixed(1))}
+  draw(time);requestAnimationFrame(frame);
+}
+cv.onpointerdown=e=>{drag={x:e.clientX,t:e.timeStamp,m:0};cv.setPointerCapture(e.pointerId)};
+cv.onpointermove=e=>{if(!drag)return;const d=(e.clientX-drag.x)/S;rot+=d;vel=Math.max(-8,Math.min(8,d*1000/Math.max(8,e.timeStamp-drag.t)));drag={x:e.clientX,t:e.timeStamp,m:drag.m+Math.abs(d)}};
+cv.onpointerup=()=>{if(drag&&drag.m<.05){set=(set+1)%sets.length;track('lightSet',set)}drag=null};
+cv.onpointercancel=()=>drag=null;
+
+// ---------- song: official YouTube upload, starts at 1:00 and loops back to 1:00 ----------
+const START=60,VIDEO='bQHxLSgQRqc';let yt=null;
+const say=s=>$('msg').textContent=s;
+const seek=()=>{yt.seekTo(START,true);log(`song.seekTo(${START})`)};
+const ready=()=>{$('go').disabled=false;$('go').textContent='Başlat'};
+window.onYouTubeIframeAPIReady=()=>{
+  const p=new YT.Player('player',{width:200,height:200,videoId:VIDEO,playerVars:{start:START,playsinline:1,rel:0},events:{
+    onReady(){yt=p;log(`song.load('${VIDEO}')`);ready()},
+    onStateChange(e){if(e.data===YT.PlayerState.ENDED&&on){seek();yt.playVideo()}},
+    onError(){say('Şarkı burada çalınamıyor')}
+  }});
+};
+{const e=document.createElement('script');e.src='https://www.youtube.com/iframe_api';e.onerror=ready;document.head.append(e)}
+setTimeout(ready,6000); // never leave the button stuck if YouTube is blocked
+$('go').onclick=()=>{
+  on=!on;$('go').textContent=on?'Durdur':'Başlat';
+  document.body.classList.toggle('on',on);say(on&&yt?'♪ Unstuck - BBpanzu, starxrayne':'');
+  track('on',on);
+  if(!on)return yt?.pauseVideo();
+  if(yt){seek();yt.playVideo()}
+};
+track('on',on);track('lightSet',set);log('tree.ready()');
+addEventListener('resize',resize);resize();requestAnimationFrame(frame);
+}
+</script></body></html>
