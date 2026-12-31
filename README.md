@@ -6,6 +6,4 @@ Press **Başlat** to start. Drag to spin the tree, tap to change the light color
 
 It is one file, `index.html`, with no build step.
 
-Song link on the page: "Unstuck" by BBpanzu and starxrayne.
-
-Music: an original chiptune, generated live in the browser.
+Music: "Unstuck" by BBpanzu and starxrayne, played from 1:00 through the YouTube player.
