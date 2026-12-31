@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Spinning Christmas tree</title>
-<meta name="claude:search" content="An ASCII art Christmas tree that spins in the snow, drawn in terminal text characters with glowing, blinking lights and a shining star. A live log shows the code values changing as it runs. It opens on just a Başlat button, which reveals the show. Drag to spin, tap to change light colors. Xmas text art animation.">
+<meta name="claude:search" content="An ASCII art Christmas tree that spins in the snow, drawn in terminal text characters with glowing, blinking lights and a shining star. A live log shows the code values changing as it runs. It opens on just a Başlat button, which reveals the show and plays an original chiptune. Drag to spin, tap to change light colors. Xmas text art animation.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 html,body{height:100%}
@@ -26,7 +26,7 @@ body:not(.on) #by{display:none}
 </style></head><body>
 <canvas id="c" role="img" aria-label="An ASCII art Christmas tree in the snow with glowing lights and a shining star"></canvas>
 <div id="log" aria-hidden="true"></div>
-<footer><p id="by">made by puro</p><p id="song"><a href="https://www.youtube.com/watch?v=bQHxLSgQRqc&amp;t=60s" target="_blank" rel="noopener">♪ Unstuck, song by BBpanzu &amp; starxrayne</a></p><button id="go">Başlat</button></footer>
+<footer><p id="by">made by puro</p><p id="song"><a href="https://www.youtube.com/watch?v=bQHxLSgQRqc&amp;t=60s" target="_blank" rel="noopener">Listen: Unstuck by BBpanzu &amp; starxrayne</a></p><button id="go">Başlat</button></footer>
 <script>
 {
 const $=i=>document.getElementById(i),cv=$('c'),g=cv.getContext('2d'),TAU=Math.PI*2;
@@ -104,10 +104,53 @@ cv.onpointermove=e=>{if(!drag)return;const d=(e.clientX-drag.x)/S;rot+=d;vel=Mat
 cv.onpointerup=()=>{if(drag&&drag.m<.05){set=(set+1)%sets.length;track('lightSet',set)}drag=null};
 cv.onpointercancel=()=>drag=null;
 
+// ---------- music: an original tune, played live by the browser (no audio file) ----------
+// one entry per eighth note, 8 bars of 8; numbers are semitones above middle C, null is a rest
+const _=null,BPM=116,STEP=60/BPM/2;
+const TUNE=[
+  [7,_,12,14,16,_,14,12, 9,_,12,_,16,14,12,_, 9,_,12,14,17,_,16,14, 14,_,11,_,7,_,_,_,
+   7,_,12,14,16,_,19,16, 21,_,19,_,16,_,12,_, 14,16,17,_,14,_,11,14, 12,_,_,16,12,_,_,_],
+  [19,_,16,19,24,_,19,_, 21,_,16,21,19,_,16,_, 17,_,14,17,21,_,17,_, 19,_,17,14,11,_,14,_,
+   16,19,24,_,23,_,19,_, 21,_,24,21,16,_,12,_, 14,_,17,16,14,_,11,_, 12,_,7,_,12,_,_,_]];
+const CHORDS=[[0,4,7],[-3,0,4],[-7,-3,0],[-5,-1,2],[0,4,7],[-3,0,4],[-5,-1,2],[0,4,7]];
+const NAMES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+let ac=null,out=null,timer=0,step=0,next=0;
+const hz=n=>261.63*2**(n/12);
+function tone(at,n,type,vol,len){
+  const o=ac.createOscillator(),v=ac.createGain();o.type=type;o.frequency.value=hz(n);
+  v.gain.setValueAtTime(0,at);v.gain.linearRampToValueAtTime(vol,at+.008);v.gain.exponentialRampToValueAtTime(.0008,at+len);
+  o.connect(v).connect(out);o.start(at);o.stop(at+len+.02);
+}
+let noise=null;
+function jingle(at,vol){
+  if(!noise){noise=ac.createBuffer(1,ac.sampleRate*.1,ac.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
+  const b=ac.createBufferSource(),f=ac.createBiquadFilter(),v=ac.createGain();b.buffer=noise;f.type='highpass';f.frequency.value=7000;
+  v.gain.setValueAtTime(vol,at);v.gain.exponentialRampToValueAtTime(.0008,at+.08);b.connect(f).connect(v).connect(out);b.start(at);
+}
+function playStep(i,at){
+  const part=TUNE[Math.floor(i/128)%2],k=i%64,c=CHORDS[k>>3],n=part[k]; // each part plays twice
+  if(n!==null){
+    tone(at,n+12,'triangle',.3,.55);tone(at,n+24,'sine',.1,.8);tone(at+STEP*1.5,n+12,'triangle',.07,.4);
+    log(`note(${NAMES[(n%12+12)%12]}${5+Math.floor(n/12)})`);
+  }
+  if(k%4==0)tone(at,c[0]-12,'triangle',.34,.5);
+  tone(at,c[[0,1,2,1][k%4]],'square',.035,.18);
+  jingle(at,k%2?.05:.11);
+}
+function musicStart(){
+  try{
+    try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
+    ac??=new(window.AudioContext||window.webkitAudioContext)();ac.resume();
+    out=ac.createGain();out.gain.value=.75;out.connect(ac.destination);step=0;next=ac.currentTime+.12;
+    timer=setInterval(()=>{while(next<ac.currentTime+.15){playStep(step++,next);next+=STEP}},30);
+  }catch(e){log('music: off')}
+}
+function musicStop(){clearInterval(timer);if(out){out.gain.setTargetAtTime(0,ac.currentTime,.05);const o=out;setTimeout(()=>o.disconnect(),400)}}
+document.addEventListener('visibilitychange',()=>{if(ac&&on)document.hidden?ac.suspend():ac.resume()});
 $('go').onclick=()=>{
   on=!on;$('go').textContent=on?'Durdur':'Başlat';
   document.body.classList.toggle('on',on);
-  track('on',on);
+  track('on',on);on?musicStart():musicStop();
 };
 track('on',on);track('lightSet',set);log('tree.ready()');
 addEventListener('resize',resize);resize();requestAnimationFrame(frame);
