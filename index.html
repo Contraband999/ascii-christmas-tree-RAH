@@ -29,8 +29,12 @@ body.on #go{align-self:start;margin:0}
 body:not(.on) #yt{position:absolute;left:-9999px}
 #by{margin:0 0 2px;color:#ffd95e;font-size:16px;font-weight:bold}
 body:not(.on) #by{display:none}
+/* shown above the video player, never over it */
+#photo{position:fixed;top:0;left:0;width:100%;height:calc(100% - 236px);object-fit:contain;visibility:hidden;pointer-events:none}
+body.on #photo.show{visibility:visible}
 </style></head><body>
 <canvas id="c" role="img" aria-label="An ASCII art Christmas tree in the snow with glowing lights and a shining star"></canvas>
+<img id="photo" src="photo.jpg" alt="">
 <div id="log" aria-hidden="true"></div>
 <footer><div id="yt"><div id="player"></div></div><p id="by">made by puro</p><p id="msg" role="status"></p><button id="go" disabled>Yükleniyor…</button></footer>
 <script>
@@ -103,7 +107,7 @@ function frame(now){
   power+=((on?1:0)-power)*Math.min(1,dt*2.5);if(on)time+=dt;
   if(!drag){vel+=((on?.9:0)-vel)*dt*1.5;rot+=vel*dt}
   if(now-tick>500){tick=now;track('rot',+rot.toFixed(2));if(on&&yt?.getPlayerState()===1)track('song.currentTime',+yt.getCurrentTime().toFixed(1))}
-  draw(time);requestAnimationFrame(frame);
+  checkPhoto();draw(time);requestAnimationFrame(frame);
 }
 cv.onpointerdown=e=>{drag={x:e.clientX,t:e.timeStamp,m:0};cv.setPointerCapture(e.pointerId)};
 cv.onpointermove=e=>{if(!drag)return;const d=(e.clientX-drag.x)/S;rot+=d;vel=Math.max(-8,Math.min(8,d*1000/Math.max(8,e.timeStamp-drag.t)));drag={x:e.clientX,t:e.timeStamp,m:drag.m+Math.abs(d)}};
@@ -114,7 +118,7 @@ cv.onpointercancel=()=>drag=null;
 const START=60,VIDEO='bQHxLSgQRqc';let yt=null;
 const say=s=>$('msg').textContent=s;
 const seek=()=>{yt.seekTo(START,true);log(`song.seekTo(${START})`)};
-const ready=()=>{$('go').disabled=false;$('go').textContent='Başlat'};
+const ready=()=>{if(!$('go').disabled)return;$('go').disabled=false;$('go').textContent='Başlat'};
 window.onYouTubeIframeAPIReady=()=>{
   const p=new YT.Player('player',{width:200,height:200,videoId:VIDEO,playerVars:{start:START,playsinline:1,rel:0},events:{
     onReady(){yt=p;log(`song.load('${VIDEO}')`);ready()},
@@ -124,10 +128,21 @@ window.onYouTubeIframeAPIReady=()=>{
 };
 {const e=document.createElement('script');e.src='https://www.youtube.com/iframe_api';e.onerror=ready;document.head.append(e)}
 setTimeout(ready,6000); // never leave the button stuck if YouTube is blocked
+// ---------- photo: 1 second on these moments of the song (in seconds), once each ----------
+const CUES=[65.2,71.5];let left=[],hide,since=0;
+const resetPhoto=()=>{clearTimeout(hide);$('photo').classList.remove('show');left=[...CUES];since=performance.now()};
+function checkPhoto(){
+  if(!on||!left.length)return;
+  // follow the song; if it is not playing, follow a clock that runs 8 seconds later
+  const playing=yt?.getPlayerState()===1,n=playing?yt.getCurrentTime():START+(performance.now()-since)/1000-8;
+  const c=left.find(c=>n>=c&&n<c+2);if(c===undefined)return;
+  left=left.filter(x=>x!==c);$('photo').classList.add('show');log('photo.show(1000)');
+  hide=setTimeout(()=>$('photo').classList.remove('show'),1000);
+}
 $('go').onclick=()=>{
   on=!on;$('go').textContent=on?'Durdur':'Başlat';
   document.body.classList.toggle('on',on);say(on&&yt?'♪ Unstuck - BBpanzu, starxrayne':'');
-  track('on',on);
+  track('on',on);resetPhoto();
   if(!on)return yt?.pauseVideo();
   if(yt){seek();yt.playVideo()}
 };
