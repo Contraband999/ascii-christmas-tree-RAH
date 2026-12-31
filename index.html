@@ -128,8 +128,8 @@ window.onYouTubeIframeAPIReady=()=>{
 };
 {const e=document.createElement('script');e.src='https://www.youtube.com/iframe_api';e.onerror=ready;document.head.append(e)}
 setTimeout(ready,6000); // never leave the button stuck if YouTube is blocked
-// ---------- photo: 1 second on these moments of the song (in seconds), once each ----------
-const CUES=[65.2,71.5];let left=[],hide,since=0;
+// ---------- photo: 1 second when the bass drops (song time in seconds), once ----------
+const CUES=[71.45];let left=[],hide,since=0;
 const resetPhoto=()=>{clearTimeout(hide);$('photo').classList.remove('show');left=[...CUES];since=performance.now()};
 function checkPhoto(){
   if(!on||!left.length)return;
