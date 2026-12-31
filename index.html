@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Spinning Christmas tree</title>
-<meta name="claude:search" content="An ASCII art Christmas tree that spins in the snow, drawn in terminal text characters with glowing, blinking lights and a shining star. A live log shows the code values changing as it runs. It opens on just a Başlat button, which reveals the show and plays the song Unstuck from its first minute on. Drag to spin, tap to change light colors. Xmas text art animation.">
+<meta name="claude:search" content="An ASCII art Christmas tree that spins in the snow, drawn in terminal text characters with glowing, blinking lights and a shining star. A live log shows the code values changing as it runs. It opens on just a Başlat button, which reveals the show and plays a song file you pick, from its first minute on. Drag to spin, tap to change light colors. Xmas text art animation.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 html,body{height:100%}
@@ -13,26 +13,20 @@ p{margin:0 0 10px;font-size:14px;overflow-wrap:anywhere}
 #log div{align-self:flex-start;max-width:100%;background:#0b0f0c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}#log div:last-child{color:#fff}
 button{pointer-events:auto;min-height:44px;padding:0 16px;margin:0 4px;background:#0b0f0c;color:#d8e6d8;border:1px solid #6f8a72;border-radius:0;font:inherit;cursor:pointer}
 #go{color:#0b0f0c;background:#ffd95e;border-color:#ffd95e;font-weight:bold}
-button:disabled{opacity:.6;cursor:default}
+body:not(.on) #pick{display:block;margin:16px auto 0;border:0;font-size:14px;text-decoration:underline}
+body.on #pick{display:none}
 button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 /* start screen: only the button, until Başlat is pressed */
 canvas,#log{transition:opacity 1.2s}
 body:not(.on) canvas,body:not(.on) #log{opacity:0;pointer-events:none}
 body:not(.on) footer{bottom:50%;transform:translateY(50%)}
 body:not(.on) #go{min-height:60px;padding:0 36px;font-size:22px}
-#yt{width:200px;height:200px;margin:0;pointer-events:auto;background:#000}
-body.on footer{display:grid;grid-template-columns:200px minmax(0,1fr);column-gap:14px;text-align:start;align-items:center;justify-items:start}
-body.on #yt{grid-row:1/4}
-body.on #by{align-self:end}
-body.on #go{align-self:start;margin:0}
-#yt iframe{display:block;border:0;width:200px;height:200px}
-body:not(.on) #yt{position:absolute;left:-9999px}
 #by{margin:0 0 2px;color:#ffd95e;font-size:16px;font-weight:bold}
 body:not(.on) #by{display:none}
 </style></head><body>
 <canvas id="c" role="img" aria-label="An ASCII art Christmas tree in the snow with glowing lights and a shining star"></canvas>
 <div id="log" aria-hidden="true"></div>
-<footer><div id="yt"><div id="player"></div></div><p id="by">made by puro</p><p id="msg" role="status"></p><button id="go" disabled>Yükleniyor…</button></footer>
+<footer><p id="by">made by puro</p><p id="msg" role="status"></p><button id="go">Başlat</button><button id="pick">Şarkı seç</button><input id="file" type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg" hidden></footer>
 <script>
 {
 const $=i=>document.getElementById(i),cv=$('c'),g=cv.getContext('2d'),TAU=Math.PI*2;
@@ -48,7 +42,7 @@ function track(k,v,quiet){if(k in seen&&seen[k]!==v&&!quiet)log(`${k}: ${q(seen[
 function resize(){
   const r=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*r;cv.height=H*r;g.setTransform(r,0,0,r,0,0);
   cw=Math.max(7,Math.min(W/45,H/82));ch=cw*1.75;cols=Math.ceil(W/cw);rows=Math.ceil(H/ch);
-  const free=Math.max(230,H-245);S=Math.min((free-150)/3.9,W*.84/2.5);cx=W/2;base=Math.round(free/ch);
+  S=Math.min(H*.62/4,W*.84/2.5);cx=W/2;base=Math.round(H*.8/ch);
 }
 const tiers=[[1.25,.5,1.3],[1,1.25,1.2],[.74,1.95,1.05],[.47,2.6,.85]]; // radius, bottom, height
 const TOP=3.45;
@@ -102,7 +96,7 @@ function frame(now){
   const dt=Math.min(.05,(now-last)/1000||0);last=now;
   power+=((on?1:0)-power)*Math.min(1,dt*2.5);if(on)time+=dt;
   if(!drag){vel+=((on?.9:0)-vel)*dt*1.5;rot+=vel*dt}
-  if(now-tick>500){tick=now;track('rot',+rot.toFixed(2));if(on&&yt?.getPlayerState()===1)track('song.currentTime',+yt.getCurrentTime().toFixed(1))}
+  if(now-tick>500){tick=now;track('rot',+rot.toFixed(2));if(on&&url&&!au.paused)track('song.currentTime',+au.currentTime.toFixed(1))}
   draw(time);requestAnimationFrame(frame);
 }
 cv.onpointerdown=e=>{drag={x:e.clientX,t:e.timeStamp,m:0};cv.setPointerCapture(e.pointerId)};
@@ -110,26 +104,27 @@ cv.onpointermove=e=>{if(!drag)return;const d=(e.clientX-drag.x)/S;rot+=d;vel=Mat
 cv.onpointerup=()=>{if(drag&&drag.m<.05){set=(set+1)%sets.length;track('lightSet',set)}drag=null};
 cv.onpointercancel=()=>drag=null;
 
-// ---------- song: official YouTube upload, starts at 1:00 and loops back to 1:00 ----------
-const START=60,VIDEO='bQHxLSgQRqc';let yt=null;
+// ---------- song: starts at 1:00 and loops back to 1:00 ----------
+const START=60,au=new Audio();let url=null;au.preload='auto';
 const say=s=>$('msg').textContent=s;
-const seek=()=>{yt.seekTo(START,true);log(`song.seekTo(${START})`)};
-const ready=()=>{$('go').disabled=false;$('go').textContent='Başlat'};
-window.onYouTubeIframeAPIReady=()=>{
-  const p=new YT.Player('player',{width:200,height:200,videoId:VIDEO,playerVars:{start:START,playsinline:1,rel:0},events:{
-    onReady(){yt=p;log(`song.load('${VIDEO}')`);ready()},
-    onStateChange(e){if(e.data===YT.PlayerState.ENDED&&on){seek();yt.playVideo()}},
-    onError(){say('Şarkı burada çalınamıyor')}
-  }});
-};
-{const e=document.createElement('script');e.src='https://www.youtube.com/iframe_api';e.onerror=ready;document.head.append(e)}
-setTimeout(ready,6000); // never leave the button stuck if YouTube is blocked
+const seek=()=>{const s=au.duration>START?START:0;au.currentTime=s;log(`song.currentTime = ${s}`)};
+au.onloadedmetadata=seek;
+au.onended=()=>{seek();au.play().catch(()=>{})};
+au.onerror=()=>{if(url)say('Şarkı bu cihazda çalınamadı')};
+// the song is a file from this device; it is remembered here and never uploaded
+let name='';
+function load(f){if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(f);name=(f.name||'song').replace(/\.[^.]+$/,'');au.src=url;au.load();log(`song.src = '${name}'`);$('pick').textContent='♪ '+name+' (değiştir)'}
+const db=(mode,fn)=>new Promise((ok,no)=>{const o=indexedDB.open('tree-song',1);o.onupgradeneeded=()=>o.result.createObjectStore('s');o.onerror=()=>no(o.error);o.onsuccess=()=>{const q=fn(o.result.transaction('s',mode).objectStore('s'));q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)}});
+(async()=>{try{const f=await db('readonly',s=>s.get('song'));if(f&&!url)load(f)}catch{}})();
+$('pick').onclick=()=>$('file').click();
+$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;load(f);try{await db('readwrite',s=>s.put(f,'song'))}catch{}};
+const play=()=>au.play().catch(()=>say('Şarkı başlatılamadı, tekrar dene'));
 $('go').onclick=()=>{
   on=!on;$('go').textContent=on?'Durdur':'Başlat';
-  document.body.classList.toggle('on',on);say(on&&yt?'♪ Unstuck - BBpanzu, starxrayne':'');
+  document.body.classList.toggle('on',on);say(on&&url?'♪ '+name:'');
   track('on',on);
-  if(!on)return yt?.pauseVideo();
-  if(yt){seek();yt.playVideo()}
+  if(!on)return au.pause();
+  if(url){if(au.readyState)seek();play()}
 };
 track('on',on);track('lightSet',set);log('tree.ready()');
 addEventListener('resize',resize);resize();requestAnimationFrame(frame);
