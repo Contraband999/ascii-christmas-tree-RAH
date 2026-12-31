@@ -20,7 +20,11 @@ canvas,#log{transition:opacity 1.2s}
 body:not(.on) canvas,body:not(.on) #log{opacity:0;pointer-events:none}
 body:not(.on) footer{bottom:50%;transform:translateY(50%)}
 body:not(.on) #go{min-height:60px;padding:0 36px;font-size:22px}
-#yt{width:200px;height:200px;margin:0 auto 8px;pointer-events:auto;background:#000}
+#yt{width:200px;height:200px;margin:0;pointer-events:auto;background:#000}
+body.on footer{display:grid;grid-template-columns:200px minmax(0,1fr);column-gap:14px;text-align:start;align-items:center;justify-items:start}
+body.on #yt{grid-row:1/4}
+body.on #by{align-self:end}
+body.on #go{align-self:start;margin:0}
 #yt iframe{display:block;border:0;width:200px;height:200px}
 body:not(.on) #yt{position:absolute;left:-9999px}
 #by{margin:0 0 2px;color:#ffd95e;font-size:16px;font-weight:bold}
@@ -44,7 +48,7 @@ function track(k,v,quiet){if(k in seen&&seen[k]!==v&&!quiet)log(`${k}: ${q(seen[
 function resize(){
   const r=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*r;cv.height=H*r;g.setTransform(r,0,0,r,0,0);
   cw=Math.max(7,Math.min(W/45,H/82));ch=cw*1.75;cols=Math.ceil(W/cw);rows=Math.ceil(H/ch);
-  const free=Math.max(230,H-315);S=Math.min((free-150)/3.9,W*.84/2.5);cx=W/2;base=Math.round(free/ch);
+  const free=Math.max(230,H-245);S=Math.min((free-150)/3.9,W*.84/2.5);cx=W/2;base=Math.round(free/ch);
 }
 const tiers=[[1.25,.5,1.3],[1,1.25,1.2],[.74,1.95,1.05],[.47,2.6,.85]]; // radius, bottom, height
 const TOP=3.45;
